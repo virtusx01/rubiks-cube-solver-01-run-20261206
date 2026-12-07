@@ -5,7 +5,7 @@ import { initTables, solve } from './twophase.mjs';
 
 const INPUT = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const SEARCH_NODES_PER_CUBE = 10_000_000;
+const SEARCH_NODES_PER_CUBE = 25_000_000;
 
 function simplify(moves) {
   let sequence = moves;
