@@ -5,7 +5,7 @@ import { initTables, solve } from './twophase.mjs';
 
 const INPUT = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const SEARCH_NODES_PER_CUBE = 25_000_000;
+const SEARCH_NODES_PER_CUBE = 50_000_000;
 
 function simplify(moves) {
   let sequence = moves;
@@ -36,6 +36,25 @@ function simplify(moves) {
   }
 }
 
+function inverseCube(cube) {
+  const inverse = cube.clone();
+  for (let i = 0; i < 8; i++) {
+    const piece = cube.cp[i];
+    inverse.cp[piece] = i;
+    inverse.co[piece] = (3 - cube.co[i]) % 3;
+  }
+  for (let i = 0; i < 12; i++) {
+    const piece = cube.ep[i];
+    inverse.ep[piece] = i;
+    inverse.eo[piece] = cube.eo[i];
+  }
+  return inverse;
+}
+
+function inverseMoves(moves) {
+  return moves.slice().reverse().map((move) => Math.floor(move / 3) * 3 + 2 - move % 3);
+}
+
 initTables();
 
 for (const id of readdirSync(INPUT).sort()) {
@@ -46,10 +65,20 @@ for (const id of readdirSync(INPUT).sort()) {
   const initial = solve(cube, { maxLength: 22, first: true });
   if (initial.moves === null) throw new Error(`${id}: no solution within 22 moves`);
 
-  const improved = initial.moves.length > 0
-    ? solve(cube, { maxLength: initial.moves.length - 1, nodes: SEARCH_NODES_PER_CUBE })
-    : initial;
-  const moves = simplify(improved.moves ?? initial.moves);
+  let best = initial.moves;
+  if (best.length > 0) {
+    for (const [state, reversed] of [[cube, false], [inverseCube(cube), true]]) {
+      const improved = solve(state, {
+        maxLength: best.length - 1,
+        nodes: SEARCH_NODES_PER_CUBE / 2,
+      });
+      if (improved.moves !== null) {
+        const candidate = reversed ? inverseMoves(improved.moves) : improved.moves;
+        if (candidate.length < best.length) best = candidate;
+      }
+    }
+  }
+  const moves = simplify(best);
   if (!cube.clone().apply(moves).isSolved()) throw new Error(`${id}: solution failed verification`);
 
   const directory = join(OUTPUT, id);
